@@ -2485,6 +2485,38 @@ QUnit.test('a second RDC in paint-on mode flushes the displayed caption', functi
   }, 'both rows shown from the second RDC');
 });
 
+QUnit.test('a second RDC in paint-on mode keeps a trailing space on the row being painted', function(assert) {
+  var captions = [];
+  cea608Stream.on('data', function(caption) {
+    captions.push(caption);
+  });
+
+  [
+    // RDC, resume direct captioning
+    { pts: 1000, ccData: 0x1429, type: 0 },
+    // PAC: row 15, indent 0
+    { pts: 1000, ccData: 0x1470, type: 0 },
+    { pts: 1000, ccData: characters('He'), type: 0 },
+    { pts: 1000, ccData: characters('ll'), type: 0 },
+    { pts: 1000, ccData: characters('o '), type: 0 },
+    // RDC again, then keep painting the same row
+    { pts: 4000, ccData: 0x1429, type: 0 },
+    { pts: 4000, ccData: characters('wo'), type: 0 },
+    { pts: 4000, ccData: characters('rl'), type: 0 },
+    { pts: 4000, ccData: characters('d!'), type: 0 },
+    // EDM, erase displayed memory, flush caption
+    { pts: 8000, ccData: 0x142c, type: 0 }
+  ].forEach(cea608Stream.push, cea608Stream);
+
+  assert.equal(captions.length, 2, 'two captions emitted');
+  assert.deepEqual(captions[0].content, [
+    { line: 15, position: 10, text: 'Hello' }
+  ], 'the first cue is trimmed');
+  assert.deepEqual(captions[1].content, [
+    { line: 15, position: 10, text: 'Hello world!' }
+  ], 'the space before the new text is kept');
+});
+
 QUnit.test('generates correct text from PACs in paint-on mode', function(assert) {
   var captions = [];
   cea608Stream.on('data', function(caption) {
